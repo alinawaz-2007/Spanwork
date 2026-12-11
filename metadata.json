@@ -1,0 +1,6 @@
+{
+  "name": "Spanwork",
+  "description": "Civil engineering university course forum, interactive concept lab, free technical certifications, and verifiable credential exams.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

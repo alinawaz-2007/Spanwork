@@ -1,0 +1,367 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated student or engineer profile with PII isolated to owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "university": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "yearLevel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "UserCertProgress": {
+      "title": "UserCertProgress",
+      "description": "Personal study progress status for curated free online technical certifications.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "certSlug": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["bookmarked", "in_progress", "completed"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "certSlug", "status", "updatedAt"]
+    },
+    "Thread": {
+      "title": "Thread",
+      "description": "Civil engineering university course discussion thread.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "body": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 4000
+        },
+        "courseCode": {
+          "type": "string",
+          "enum": ["CE-201", "CE-301", "CE-320", "CE-340", "CE-360", "CE-380", "CE-410", "CERT-FREE"]
+        },
+        "topicType": {
+          "type": "string",
+          "enum": ["Concept Question", "Problem Walkthrough", "Certification Guide", "Study Resource"]
+        },
+        "equationSnippet": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "hasDiagram": {
+          "type": "boolean"
+        },
+        "diagramId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "diagramCaption": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "replyCount": {
+          "type": "integer"
+        },
+        "helpfulCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "body",
+        "courseCode",
+        "topicType",
+        "hasDiagram",
+        "authorId",
+        "authorName",
+        "visibility",
+        "replyCount",
+        "helpfulCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ThreadDiagram": {
+      "title": "ThreadDiagram",
+      "description": "Uploaded or sketched engineering diagram linked to a forum thread.",
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["uploaded_image", "sketch_svg"]
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 180000
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["threadId", "authorId", "visibility", "kind", "dataUrl", "createdAt"]
+    },
+    "ThreadReply": {
+      "title": "ThreadReply",
+      "description": "Reply to a civil engineering course discussion thread.",
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "body": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2500
+        },
+        "equationSnippet": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["threadId", "body", "authorId", "authorName", "visibility", "createdAt", "updatedAt"]
+    },
+    "ThreadVote": {
+      "title": "ThreadVote",
+      "description": "Unique helpful vote record keyed by user ID under a thread.",
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["threadId", "userId", "createdAt"]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Verifiable civil engineering technical certificate earned by scoring 80% or higher.",
+      "type": "object",
+      "properties": {
+        "certificateId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^CE-[0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "quizId": {
+          "type": "string",
+          "enum": ["statics-mechanics", "structural-concrete", "geotechnical-soils", "hydraulics-hydrology", "transportation-cad"]
+        },
+        "topicTitle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "scorePercent": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "totalQuestions": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["verified"]
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "certificateId",
+        "userId",
+        "recipientName",
+        "quizId",
+        "topicTitle",
+        "scorePercent",
+        "correctCount",
+        "totalQuestions",
+        "status",
+        "issuedAt"
+      ]
+    },
+    "SeedSentinel": {
+      "title": "SeedSentinel",
+      "description": "Sentinel marker ensuring starter discussions are seeded at most once.",
+      "type": "object",
+      "properties": {
+        "seededBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seededAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["seededBy", "seededAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account metadata including email."
+    },
+    "/users/{userId}/certProgress/{certSlug}": {
+      "schema": { "$ref": "#/entities/UserCertProgress" },
+      "description": "User's bookmarked/in-progress/completed free certification tracker."
+    },
+    "/threads/{threadId}": {
+      "schema": { "$ref": "#/entities/Thread" },
+      "description": "Public civil engineering course discussion threads."
+    },
+    "/diagrams/{diagramId}": {
+      "schema": { "$ref": "#/entities/ThreadDiagram" },
+      "description": "Uploaded or sketched engineering diagrams referenced by threads."
+    },
+    "/threads/{threadId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/ThreadReply" },
+      "description": "Replies under a specific discussion thread."
+    },
+    "/threads/{threadId}/votes/{userId}": {
+      "schema": { "$ref": "#/entities/ThreadVote" },
+      "description": "One helpful vote per user per thread."
+    },
+    "/certificates/{certificateId}": {
+      "schema": { "$ref": "#/entities/Certificate" },
+      "description": "Verifiable certificates issued for passing technical quizzes (>=80%)."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/SeedSentinel" },
+      "description": "One-time starter dataset sentinel document."
+    }
+  }
+}

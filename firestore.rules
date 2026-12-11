@@ -1,0 +1,332 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'historyandkings@gmail.com'
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'university', 'yearLevel', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('university' in data) || (data.university is string && data.university.size() <= 120))
+        && (!('yearLevel' in data) || (data.yearLevel is string && data.yearLevel.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCertProgress(data, userId, certSlug) {
+      return data.keys().hasAll(['userId', 'certSlug', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'certSlug', 'status', 'updatedAt'])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.certSlug is string && data.certSlug == certSlug && data.certSlug.size() <= 80 && isValidId(data.certSlug)
+        && data.status in ['bookmarked', 'in_progress', 'completed']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCourseCode(code) {
+      return code in ['CE-201', 'CE-301', 'CE-320', 'CE-340', 'CE-360', 'CE-380', 'CE-410', 'CERT-FREE'];
+    }
+
+    function isValidTopicType(topic) {
+      return topic in ['Concept Question', 'Problem Walkthrough', 'Certification Guide', 'Study Resource'];
+    }
+
+    function isValidThread(data) {
+      return data.keys().hasAll([
+          'title', 'body', 'courseCode', 'topicType', 'hasDiagram',
+          'authorId', 'authorName', 'visibility', 'replyCount', 'helpfulCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'body', 'courseCode', 'topicType', 'equationSnippet',
+          'hasDiagram', 'diagramId', 'diagramCaption',
+          'authorId', 'authorName', 'visibility', 'replyCount', 'helpfulCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 4 && data.title.size() <= 160
+        && data.body is string && data.body.size() >= 10 && data.body.size() <= 4000
+        && data.courseCode is string && isValidCourseCode(data.courseCode)
+        && data.topicType is string && isValidTopicType(data.topicType)
+        && (!('equationSnippet' in data) || (data.equationSnippet is string && data.equationSnippet.size() <= 240))
+        && data.hasDiagram is bool
+        && (!('diagramId' in data) || (data.diagramId is string && isValidId(data.diagramId)))
+        && (!('diagramCaption' in data) || (data.diagramCaption is string && data.diagramCaption.size() <= 200))
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.visibility == 'public'
+        && data.replyCount is int && data.replyCount >= 0
+        && data.helpfulCount is int && data.helpfulCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDiagram(data, diagramId) {
+      return data.keys().hasAll(['threadId', 'authorId', 'visibility', 'kind', 'dataUrl', 'createdAt'])
+        && data.keys().hasOnly(['threadId', 'authorId', 'visibility', 'kind', 'dataUrl', 'caption', 'createdAt'])
+        && isValidId(diagramId)
+        && data.threadId is string && isValidId(data.threadId)
+        && data.authorId is string && isValidId(data.authorId)
+        && data.visibility == 'public'
+        && data.kind in ['uploaded_image', 'sketch_svg']
+        && data.dataUrl is string && data.dataUrl.size() >= 20 && data.dataUrl.size() <= 180000
+        && (!('caption' in data) || (data.caption is string && data.caption.size() <= 200))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReply(data, threadId) {
+      return data.keys().hasAll(['threadId', 'body', 'authorId', 'authorName', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['threadId', 'body', 'equationSnippet', 'authorId', 'authorName', 'visibility', 'createdAt', 'updatedAt'])
+        && data.threadId is string && data.threadId == threadId && isValidId(data.threadId)
+        && data.body is string && data.body.size() >= 2 && data.body.size() <= 2500
+        && (!('equationSnippet' in data) || (data.equationSnippet is string && data.equationSnippet.size() <= 240))
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.visibility == 'public'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVote(data, threadId, voteUserId) {
+      return data.keys().hasAll(['threadId', 'userId', 'createdAt'])
+        && data.keys().hasOnly(['threadId', 'userId', 'createdAt'])
+        && data.threadId is string && data.threadId == threadId && isValidId(data.threadId)
+        && data.userId is string && data.userId == voteUserId && isValidId(data.userId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCertificate(data, certId) {
+      return data.keys().hasAll([
+          'certificateId', 'userId', 'recipientName', 'quizId',
+          'topicTitle', 'scorePercent', 'correctCount', 'totalQuestions',
+          'status', 'issuedAt'
+        ])
+        && data.keys().hasOnly([
+          'certificateId', 'userId', 'recipientName', 'quizId',
+          'topicTitle', 'scorePercent', 'correctCount', 'totalQuestions',
+          'status', 'issuedAt'
+        ])
+        && data.certificateId is string
+        && data.certificateId == certId
+        && data.certificateId.matches('^CE-[0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$')
+        && data.userId is string && isValidId(data.userId)
+        && data.recipientName is string && data.recipientName.size() >= 2 && data.recipientName.size() <= 80
+        && data.quizId in ['statics-mechanics', 'structural-concrete', 'geotechnical-soils', 'hydraulics-hydrology', 'transportation-cad']
+        && data.topicTitle is string && data.topicTitle.size() >= 3 && data.topicTitle.size() <= 120
+        && data.scorePercent is int && data.scorePercent >= 80 && data.scorePercent <= 100
+        && data.correctCount is int && data.correctCount >= 8 && data.correctCount <= 10
+        && data.totalQuestions is int && data.totalQuestions == 10
+        && data.status == 'verified'
+        && data.issuedAt is timestamp;
+    }
+
+    function isValidSeedSentinel(data) {
+      return data.keys().hasAll(['seededBy', 'seededAt'])
+        && data.keys().hasOnly(['seededBy', 'seededAt'])
+        && data.seededBy is string && isValidId(data.seededBy)
+        && data.seededAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Private User Profile (PII Isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && (isOwner(userId) || isAdmin())
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'university', 'yearLevel', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /certProgress/{certSlug} {
+        allow get: if isValidId(userId) && isValidId(certSlug) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(certSlug)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidCertProgress(incoming(), userId, certSlug)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(certSlug)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidCertProgress(incoming(), userId, certSlug)
+          && incoming().userId == existing().userId
+          && incoming().certSlug == existing().certSlug
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(certSlug) && isVerifiedUser() && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Public Forum Threads
+    match /threads/{threadId} {
+      allow get: if isValidId(threadId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create: if isValidId(threadId)
+        && isVerifiedUser()
+        && isValidThread(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().replyCount == 0
+        && incoming().helpfulCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (!incoming().hasDiagram || (
+          'diagramId' in incoming() &&
+          existsAfter(/databases/$(database)/documents/diagrams/$(incoming().diagramId))
+        ));
+      allow update: if isValidId(threadId)
+        && isVerifiedUser()
+        && isValidThread(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().visibility == existing().visibility
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(existing().authorId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'courseCode', 'topicType', 'equationSnippet', 'updatedAt'])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['replyCount', 'updatedAt']) && (incoming().replyCount == existing().replyCount + 1 || incoming().replyCount == existing().replyCount - 1)) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['helpfulCount', 'updatedAt']) && (
+            (incoming().helpfulCount == existing().helpfulCount + 1 && !exists(/databases/$(database)/documents/threads/$(threadId)/votes/$(request.auth.uid)) && existsAfter(/databases/$(database)/documents/threads/$(threadId)/votes/$(request.auth.uid))) ||
+            (incoming().helpfulCount == existing().helpfulCount - 1 && exists(/databases/$(database)/documents/threads/$(threadId)/votes/$(request.auth.uid)) && !existsAfter(/databases/$(database)/documents/threads/$(threadId)/votes/$(request.auth.uid)))
+          ))
+        );
+      allow delete: if isValidId(threadId) && isVerifiedUser() && (isOwner(existing().authorId) || isAdmin());
+
+      // Replies Subcollection (Master Gate checks parent thread)
+      match /replies/{replyId} {
+        allow get: if isValidId(threadId) && isValidId(replyId)
+          && existing().visibility == 'public'
+          && get(/databases/$(database)/documents/threads/$(threadId)).data.visibility == 'public';
+        allow list: if isValidId(threadId)
+          && existing().visibility == 'public'
+          && get(/databases/$(database)/documents/threads/$(threadId)).data.visibility == 'public';
+        allow create: if isValidId(threadId) && isValidId(replyId)
+          && isVerifiedUser()
+          && isValidReply(incoming(), threadId)
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/threads/$(threadId))
+          && getAfter(/databases/$(database)/documents/threads/$(threadId)).data.replyCount == get(/databases/$(database)/documents/threads/$(threadId)).data.replyCount + 1;
+        allow update: if isValidId(threadId) && isValidId(replyId)
+          && isVerifiedUser()
+          && isValidReply(incoming(), threadId)
+          && (isOwner(existing().authorId) || isAdmin())
+          && incoming().authorId == existing().authorId
+          && incoming().threadId == existing().threadId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['body', 'equationSnippet', 'updatedAt']);
+        allow delete: if isValidId(threadId) && isValidId(replyId)
+          && isVerifiedUser()
+          && (isOwner(existing().authorId) || isAdmin());
+      }
+
+      // Helpful Votes Subcollection (1 vote per user, atomic with helpfulCount)
+      match /votes/{voteUserId} {
+        allow get: if isValidId(threadId) && isValidId(voteUserId) && isOwner(voteUserId);
+        allow list: if false;
+        allow create: if isValidId(threadId) && isValidId(voteUserId)
+          && isVerifiedUser()
+          && isOwner(voteUserId)
+          && isValidVote(incoming(), threadId, voteUserId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/threads/$(threadId))
+          && getAfter(/databases/$(database)/documents/threads/$(threadId)).data.helpfulCount == get(/databases/$(database)/documents/threads/$(threadId)).data.helpfulCount + 1;
+        allow update: if false;
+        allow delete: if isValidId(threadId) && isValidId(voteUserId)
+          && isVerifiedUser()
+          && isOwner(voteUserId)
+          && exists(/databases/$(database)/documents/threads/$(threadId))
+          && getAfter(/databases/$(database)/documents/threads/$(threadId)).data.helpfulCount == get(/databases/$(database)/documents/threads/$(threadId)).data.helpfulCount - 1;
+      }
+    }
+
+    // Engineering Diagrams Collection
+    match /diagrams/{diagramId} {
+      allow get: if isValidId(diagramId) && existing().visibility == 'public';
+      allow list: if false;
+      allow create: if isValidId(diagramId)
+        && isVerifiedUser()
+        && isValidDiagram(incoming(), diagramId)
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/threads/$(incoming().threadId));
+      allow update: if false;
+      allow delete: if isValidId(diagramId) && isVerifiedUser() && (isOwner(existing().authorId) || isAdmin());
+    }
+
+    // Verifiable Technical Certificates
+    match /certificates/{certificateId} {
+      allow get: if isValidId(certificateId) && existing().status == 'verified';
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(certificateId)
+        && isVerifiedUser()
+        && isValidCertificate(incoming(), certificateId)
+        && incoming().userId == request.auth.uid
+        && incoming().issuedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(certificateId) && isAdmin();
+    }
+
+    // One-time Starter Thread Sentinel
+    match /meta/{docId} {
+      allow get: if isValidId(docId) && isSignedIn();
+      allow list: if false;
+      allow create: if docId == 'seed_v1'
+        && isVerifiedUser()
+        && isValidSeedSentinel(incoming())
+        && incoming().seededBy == request.auth.uid
+        && incoming().seededAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+  }
+}
